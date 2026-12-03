@@ -12,7 +12,7 @@
 
 **Status as of 2026-11-11:**
 - **Built and verified:** Tasks 1, 2, 3 (except Step 8b), 4, 6, 7, 8 Part A (Windows MDM certificate), 9, 10 (Okta SSO), 11 (GitOps repo), 13 (budget), 14 (up/down scripts), 15 (CI through OIDC; Step 5, the fork test, is open), 16 (PR plan checks), 21 (health scan runbook), 25 (Fleet upgrades, the runbook, `/fleet-upgrade`, release and module alerts), 30 (health-scan skill, run after every `up` and every change that goes live), 33 (the teardown notices), 35 (kept-snapshot reminder), 36 (CI for `okta/`), 37 (the nightly check started by an AWS timer, at 3am Chicago time), 38 (Claude's review of each new Fleet release), 39 (an upgrade pull request for each release), 40 (applying kept resources with the stack down; Step 2, its test, waits for such a merge), 41 (Terraform's version kept current by Dependabot) 42 (the apply role's IAM narrowed to the stack's roles; Step 4, a permissions boundary, waits on Fleet's module) and 43 (Okta moved to an Integrator Free Plan org after the trial ended).
-- **Open, needing a device:** 20 (enroll devices, Windows first: Okta sign-in at enrollment, all four Windows paths, local accounts, Entra federated with Okta; Part A, the Okta end-user app, comes first), then 27 (Intune to Fleet migration), 28 (a PSADT app), 29 (Fleet's MCP server), 31 and 32 (packaging and Intune policy skills).
+- **Open, needing a device:** 20 (enroll devices, Windows first: Okta sign-in at enrollment, all four Windows paths, local accounts, Entra federated with Okta; Part A, the Okta end-user app, comes first), then 27 (Intune to Fleet migration), 28 (a PSADT app), 29 (Fleet's MCP server), 31 and 32 (packaging and Intune policy skills), 44 (deployment rings).
 - **Open, other:** Task 3 Step 8b (read-only `fleetctl` tour), 12 (osquery logs, not started), 15 Step 5 (fork test), 17 (Grafana, optional, self-hosted on Proxmox), 19 (activities webhook, written, not built), 22 (architecture diagram), 23 (Fargate and image deep dive), 24 (hands-on inside Aurora and Redis), 26 (GitOps dry-run comment; not to be built yet). Changes still in open pull requests are recorded in their tasks once merged.
 - **Optional, not planned:** Task 8 Part B (Apple push certificate), needed only to enroll a Mac.
 - **Superseded or retired:** Task 5 (folded into Task 17), Task 18 (retired with Entra), Task 34 (an expiry watch, not needed: nothing expires soon or silently).
@@ -3125,6 +3125,19 @@ Added 2026-11-11 at my request. The Okta Workforce trial ended on day 30 without
 
 ---
 
+### Task 44: Deployment rings
+
+Added 2026-12-03 at my request, from Fleet's guide [Roll out changes with deployment rings](https://fleetdm.com/guides/roll-out-changes-with-deployment-rings). Fleet has no ring feature: a ring is a label, and a change reaches a ring through label targeting (`labels_include_any`, with `labels_exclude_any` on the old version of a custom package). Promotion is by hand: add the next ring to every list in the rollout, keeping the earlier ones, and apply. The guide offers two designs. **IdP rings** (its recommendation) are Okta groups sent to Fleet over SCIM, matched by `host_vitals` labels (`criteria: vital: end_user_idp_group`), so a ring follows the person to every device. **Rollout rings** pick a share of each platform's hosts by hardware UUID, which means nothing with a handful of hosts. This setup uses IdP rings, plus a manual "Pinned canaries" label for the test VM, which has no end user. The built-in OS update settings apply to a whole fleet and can't follow rings; staging OS updates takes a custom profile per ring (Windows: an Update CSP profile).
+
+Needs Task 20: a host is in an IdP ring only when Fleet knows its end user (the Okta sign-in at enrollment).
+
+- [ ] **Step 1: Send Okta groups to Fleet over SCIM.** Fleet's SCIM endpoint with an API-only user's token, kept out of both repos; confirm the Integrator Free Plan allows SCIM provisioning on a custom app. The ring groups (`Fleet ring 1 - IT`, `Fleet ring 2 - Early adopters`, `Fleet ring 3 - Pilot`) go in `okta/` and are applied locally; group membership and pushing the groups are set by me in Okta's console. No group for the final ring: it's everyone.
+- [ ] **Step 2: The ring labels in the GitOps repo:** one `host_vitals` label per group, its `value` the exact group name (renaming the group empties the label), and the manual `Pinned canaries` label listing the VM by serial number or UUID, not hostname (Fleet 5 ignores hostnames in manual labels).
+- [ ] **Step 3: Roll something out through the rings,** in GitOps pull requests, one per promotion, so each step's scope change shows in the dry run and the history: a configuration profile, then a Fleet-maintained app pinned to a version with a `type: patch` policy. Check each ring's hosts (Hosts, filtered by the label; Verified and Failed under OS settings) before promoting. Try a rollback: removing the newest ring removes profiles from its hosts, but installed software stays.
+- [ ] **Step 4: Write it down:** a "Rolling out through rings" section in the GitOps repo's README (the rings, the promotion and rollback steps), and a rule in its `AGENTS.md` that changes to devices start at ring 1.
+
+---
+
 ## Spec coverage check
 
 - Identity/SSO (Okta + break-glass + JIT provisioning + group-based role mapping; replaced Entra on 2026-10-03): Task 3 Step 8 (break-glass created via `fleetctl setup`), Tasks 10, 11 (SSO/JIT/roles), Task 9 (break-glass MFA, after SSO is verified). ✓
@@ -3162,3 +3175,4 @@ Added 2026-11-11 at my request. The Okta Workforce trial ended on day 30 without
 - CI for the Okta Terraform (plan only): Task 36.
 - Starting the nightly check from an AWS timer, since GitHub's schedule starts hours late: Task 37.
 - A Claude review of each new Fleet release, on the Claude API credit: Task 38. The health scan also runs automatically after each `up`: Task 30 Step 4.
+- Rolling changes out to devices in deployment rings (Okta groups over SCIM, label targeting, promotion by pull request): Task 44.
