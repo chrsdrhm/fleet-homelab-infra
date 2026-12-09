@@ -32,7 +32,7 @@ What `scripts/health-scan.sh` normally shows for this stack, from plan Task 21's
 - Pending maintenance: 0.
 - CPU: average 10–15%, maximum about 60% (the restore and migrations). Just after an `up`, when the window is mostly the restore and migrations, an average up to about 25% is normal.
 - CPU credit balance: 0 right after creation, then climbing (past 100 within a day of use). Surplus credits charged: 0. Charged surplus credits mean the instance ran out of credits.
-- Freeable memory: minimum about 1.2 GB. Connections: up to about 20.
+- Freeable memory: minimum about 1.2 GB. Connections: up to about 20. When an apply restarts Fleet (an upgrade, or a changed Fleet setting), up to about 35 for one 5-minute period while the old and new tasks overlap, then back to normal: also fine. A higher count that stays after the restart is a finding. *Added 2026-12-09.*
 
 ## 5. Fargate task
 - CPU: average a few percent; a spike up to 100% at boot is normal, and so is one for a minute or two about once an hour: Fleet's hourly jobs (`vulnerabilities`, `cleanups_then_aggregation`, `maintained_apps` and others) run together, timed from Fleet's start, and briefly use the whole half vCPU. Only a peak that lasts, or one with errors or slow responses alongside it, is a finding.
