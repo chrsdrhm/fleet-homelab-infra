@@ -255,8 +255,8 @@ GitHub.
   `org_settings` makes the workflow delete any Fleet not defined in the repo.
 - GitHub Actions workflow (from the `fleetctl new` scaffold; the release
   review diffs Fleet's template on each upgrade): push to `main` → apply; pull request → dry-run
-  only, run with `pull_request_target` so the workflow comes from `main` and the
-  pull request's YAML is only read; a manual run → drift correction (no schedule). `fleetctl`
+  only, with `pull_request`, so only this repo's own branches get the Fleet secrets (forks and
+  Dependabot skip it); a manual run → drift correction (no schedule). `fleetctl`
   is the server's exact release, downloaded from GitHub and checksum-verified. Fleet's
   `/fleet-gitops` Claude skill is in the repo, limited to dry runs.
   Every run first checks Fleet's `/healthz`; when the stack is torn down it
