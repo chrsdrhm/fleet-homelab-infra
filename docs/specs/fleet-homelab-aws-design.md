@@ -128,7 +128,7 @@ AWS cost, since this is for personal homelab learning, not production scale.
 ## Device enrollment
 
 - **Windows**: `enable_windows_mdm = true` plus
-  `controls.windows_enabled_and_configured: true` in GitOps. Requires a
+  `controls.windows_mdm_enabled: true` in GitOps. Requires a
   WSTEP identity certificate/key pair (self-signed RSA-4096, generated once
   with `openssl`) stored in the `addons/mdm` `fleet-scep` secret in AWS
   Secrets Manager. The pair must be backed up: replacing it permanently
@@ -247,7 +247,7 @@ GitHub.
 
 - `default.yml` (repo root) — org-wide settings, including
   `org_settings.sso_settings` for Okta, global enroll secret, and
-  `controls.windows_enabled_and_configured`.
+  `controls.windows_mdm_enabled`.
 - `fleets/workstations.yml` (scaffold's current layout; older docs say
   `teams/`) — a single fleet covering all my devices
   (Windows/macOS/Linux); one fleet is sufficient at this scale. The scaffold's second
