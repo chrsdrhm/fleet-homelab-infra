@@ -1188,6 +1188,8 @@ Note for later: because the Aurora snapshot/restore mechanism preserves the data
 
 **Caught up with Fleet's `fleetctl new` template (2026-10-11):** pull request dry runs use `pull_request_target` (fleetdm/fleet#53059): the workflow and action come from `main` and the pull request's YAML is checked out into `untrusted-pr/`. A throwaway pull request showed the `pull_request_target` run is attached to the pull request's own commit and counts as the required `fleet-gitops` check, so the old `pull_request` trigger was removed: one dry run per pull request, from `main`'s workflow. `fleetctl` no longer comes from npm (the template moved to piping `install-fleetctl.sh` into bash, #52971). Since that step holds the API token, ours downloads exactly the server's `fleetctl` release archive from GitHub and checks it against the release's `checksums.txt`; a snapshot or unknown server version fails rather than installing the latest. Fleet's `/fleet-gitops` skill is added, limited to `fleetctl gitops … --dry-run`, and the template's `CLAUDE.md` guidance is in `AGENTS.md`.
 
+**Template 5.0.0 (2026-12-09):** Fleet's template went back to `pull_request` (fleetdm/fleet#59290), and GitHub now blocks `pull_request_target` on public repositories by default, so the GitOps repo followed (GitOps #60): the pull request's own checkout is what `fleetctl` reads, `untrusted-pr/` is gone, and forks and Dependabot skip the dry run for lack of secrets.
+
 ---
 
 ### Task 12: Osquery log destination — Firehose → S3
