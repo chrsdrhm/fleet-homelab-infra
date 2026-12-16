@@ -6,7 +6,7 @@ locals {
 }
 
 module "fleet" {
-  source = "github.com/fleetdm/fleet-terraform?depth=1&ref=tf-mod-root-v1.32.0"
+  source = "github.com/fleetdm/fleet-terraform?depth=1&ref=tf-mod-root-v1.34.0"
 
   certificate_arn = aws_acm_certificate_validation.fleet.certificate_arn
 
