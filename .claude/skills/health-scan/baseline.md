@@ -20,7 +20,7 @@ What `scripts/health-scan.sh` normally shows for this stack, from plan Task 21's
 - Keyword hits: all 0.
 
 ## 3. Load balancer
-- 1 healthy target.
+- 1 healthy target. When an apply restarts Fleet (an upgrade, or a changed Fleet setting), also 1 draining target for up to 5 minutes after the old task stops (the target group's deregistration delay), so a scan that starts right after the apply can see it. A draining target that stays longer, or a second healthy target that stays, is a finding. *Added 2026-12-29.*
 - Target 5xx: 0. Load balancer 5xx: 0, or a few in the minute a rebuild's target wasn't up yet. When an apply restarts Fleet (an upgrade, or a changed Fleet setting), any number while the migrations add-on has Fleet stopped: the planned downtime, a few minutes before the new target registers. Only 5xx after that, or a stop much longer than about 10 minutes, is a finding.
 - 4xx: a few are normal (sign-in redirects, scanners that got past the WAF).
 - Response time (the scan reports milliseconds): average under 100 ms, typically a few ms; maximum about 1,000 ms (cold paths after boot). Just after an `up`, the window holds only a handful of requests, mostly cold, so an average up to about 200 ms is normal. An average of 0 with requests in the window is a reading problem, not a fast server.
