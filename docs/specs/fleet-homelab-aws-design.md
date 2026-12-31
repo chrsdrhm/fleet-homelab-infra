@@ -178,7 +178,7 @@ Non-goals above.
 | Component | Decision |
 |---|---|
 | VPC | 3 AZs (module requirement for subnet groups; us-east-1a, 1f and 1c, chosen when Aurora was `db.t4g.medium`, orderable only in 1c and 1f; see the plan's Task 3); public, private, database, and elasticache subnets. **NAT Gateway restored** (single gateway, module default) — Fargate now runs in a private subnet with egress via NAT, not a public subnet. |
-| Database | **Aurora MySQL** via the root module's built-in `rds_config`, engine 3.13.0 (MySQL 8.0.45; checked against Fleet's minimum on each upgrade), `db.t3.medium` (`db.t4g.medium` until repeated capacity failures; see the plan's Task 3), single instance (`replicas = 1` — the total instance count in the root module, so one writer and no reader; see Non-goals), 7-day backup retention |
+| Database | **Aurora MySQL** via the root module's built-in `rds_config`, engine pinned in `fleet.tf` (checked against Fleet's minimum MySQL version on each upgrade; the daily check opens a pull request for a newer minor version), `db.t3.medium` (`db.t4g.medium` until repeated capacity failures; see the plan's Task 3), single instance (`replicas = 1` — the total instance count in the root module, so one writer and no reader; see Non-goals), 7-day backup retention |
 | Cache | ElastiCache Redis, `cache.t4g.small`, `cluster_size = 1` (no failover) |
 | Compute | ECS Fargate, `cpu = 512`, `mem = 4096` (4GB required for vulnerability scanning, which stays **on**), `autoscaling.min_capacity = 1`, `max_capacity = 2`. Task now in a **private subnet**, NAT for egress, security group still only allows inbound from the ALB's security group. |
 | Image | `fleetdm/fleet`, pinned to a release tag in `fleet.Dockerfile`; the daily release check (`fleet-checks.yml`) opens a pull request that upgrades to a newer release within a day of it (the `quay.io` mirror is the fallback if Docker Hub rate limits ever bite) |
@@ -517,7 +517,7 @@ the installers bucket) still has to be removed in code first. Two IAM roles serv
 and a **read-only plan role** (assumable only from the `pull_request` context)
 for the PR checks — a PR workflow runs the file from the PR's own branch, so it
 gets no write access. A third, **read-only scan role** (also only from `main`)
-allows just the calls the health scan makes (Logs Insights queries only on
+allows just the calls the health scan and the daily Aurora version check make (Logs Insights queries only on
 Fleet's log group), so the job that sends the scan to Claude never holds the
 apply role. The apply role is scoped by AWS service (EC2/VPC, RDS,
 ElastiCache, ECS + Application Auto Scaling, ELB, WAFv2, CloudWatch/Logs, SES,
@@ -586,6 +586,14 @@ lasts 10 minutes, in a workspace with a $10 monthly spend limit. The job has no
 AWS role and no Terraform secrets, posts only Claude's text (with `@mentions`
 broken), and a failed review only warns. Expected cost: about 10,000–50,000
 input tokens a review, $0.05–0.50 at Opus prices, a few reviews a month.
+
+**Aurora upgrades.** A second daily job, `aurora-release`, compares `engine_version` in
+`fleet.tf` with the minor versions AWS offers as an upgrade from it, for the same instance
+class, and opens one pull request for the newest through the same GitHub App
+(`aurora-release-<version>`, no Claude review). Major versions are left to a planned change.
+It reads AWS's version lists with the scan role, in its own job, so the job that handles
+Fleet's release notes still has no AWS role. The apply on merge snapshots Aurora before a
+plan that changes its engine version, as it does for Fleet.
 
 **Health scan after `up`.** A successful `up`, and an apply on merge that changed
 something (once ECS has rolled it out), start the scan in `fleet-checks.yml`
