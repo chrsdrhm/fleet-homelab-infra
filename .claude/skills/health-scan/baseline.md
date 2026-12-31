@@ -29,7 +29,7 @@ What `scripts/health-scan.sh` normally shows for this stack, from plan Task 21's
 ## 4. Aurora
 - Status `available`, engine the one `fleet.tf` pins (`engine_version`).
 - Events after an `up`: cluster created from snapshot, instance created, restarted and shut down (crash recovery during the restore), topology updated. A window reaching back into a teardown also shows the instance and cluster deleted. Otherwise: none.
-- Pending maintenance: 0.
+- Pending maintenance: 0, or an operating system patch ("New Operating System patch is available") with "no date", listed once for the cluster (`os-upgrade`) and once for the instance (`system-update`). AWS can post it a few hours after a rebuild; it's optional, and the teardown deletes the database anyway. Any other action, such as an engine version upgrade, or any action with a date, is a finding. *Added 2026-12-31.*
 - CPU: average 10–15%, maximum about 60% (the restore and migrations). Just after an `up`, when the window is mostly the restore and migrations, an average up to about 25% is normal.
 - CPU credit balance: 0 right after creation, then climbing (past 100 within a day of use). Surplus credits charged: 0. Charged surplus credits mean the instance ran out of credits.
 - Freeable memory: minimum about 1.2 GB. Connections: up to about 20. When an apply restarts Fleet (an upgrade, or a changed Fleet setting), up to about 35 for one 5-minute period while the old and new tasks overlap, then back to normal: also fine. A higher count that stays after the restart is a finding. *Added 2026-12-09.*
