@@ -167,7 +167,22 @@ for type in db-instance db-cluster; do
     fail "$type events"
   fi
 done
-echo "- Pending maintenance actions: $(aws rds describe-pending-maintenance-actions --query 'length(PendingMaintenanceActions)' --output text 2>/dev/null || echo error)"
+# What each one is and any date AWS has set for it, not only how many: an operating system
+# patch with no date is routine, a version upgrade or a dated action isn't.
+if r=$(aws rds describe-pending-maintenance-actions --output json 2>/dev/null \
+  | jq -r '[.PendingMaintenanceActions[] | (.ResourceIdentifier | split(":")[5]) as $kind
+      | .PendingMaintenanceActionDetails[]
+      | "\($kind) | \(.Action) | \(.Description // "no description") | "
+        + ([(.AutoAppliedAfterDate | values | "auto-applied after \(.)"),
+            (.ForcedApplyDate | values | "forced on \(.)"),
+            (.CurrentApplyDate | values | "due \(.)")]
+           | if length == 0 then "no date" else join(", ") end)]
+    | length, .[]' 2>/dev/null) && [ -n "$r" ]; then
+  echo "- Pending maintenance actions (resource | action | description | dates): $(head -n 1 <<< "$r")"
+  tail -n +2 <<< "$r" | bullets | mask | cut -c1-250
+else
+  fail "pending maintenance actions"
+fi
 echo "- CPU %: average $(metric AWS/RDS CPUUtilization Average "$db"), maximum $(metric AWS/RDS CPUUtilization Maximum "$db")"
 echo "- CPUCreditBalance: minimum $(metric AWS/RDS CPUCreditBalance Minimum "$db"), maximum $(metric AWS/RDS CPUCreditBalance Maximum "$db"); CPUSurplusCreditsCharged (sum): $(metric AWS/RDS CPUSurplusCreditsCharged Sum "$db")"
 echo "- FreeableMemory, minimum bytes: $(metric AWS/RDS FreeableMemory Minimum "$db")"
