@@ -40,7 +40,7 @@ module "fleet" {
     # force-upgrades versions past their end of support. The daily release check opens a
     # pull request for a newer minor version (scripts/aurora-target.sh and release-pr.sh
     # read and edit this line).
-    engine_version = "8.0.mysql_aurora.3.13.0"
+    engine_version = "8.0.mysql_aurora.3.14.1"
     replicas       = 1
     db_parameters = {
       sort_buffer_size = 8388608
