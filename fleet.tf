@@ -36,10 +36,10 @@ module "fleet" {
     # 2026-10-04 three rebuild attempts in a row failed with InsufficientDBInstanceCapacity
     # for db.t4g.medium in all three zones. Same sizing, so this is a straight swap.
     instance_class = "db.t3.medium"
-    # Aurora MySQL 3.13.0 = MySQL 8.0.45. Fleet states a minimum of MySQL 8.0.44 (docs +
-    # its CI: 8.0.44 on every change, 8.4.8 nightly), and AWS ends standard support for
-    # Aurora 3.08/3.09 on 2026-08-31 then force-upgrades them. The module default
-    # (3.08.2) is below both, so it must be pinned here.
+    # Pinned: the module's default can be below Fleet's minimum MySQL version, and AWS
+    # force-upgrades versions past their end of support. The daily release check opens a
+    # pull request for a newer minor version (scripts/aurora-target.sh and release-pr.sh
+    # read and edit this line).
     engine_version = "8.0.mysql_aurora.3.13.0"
     replicas       = 1
     db_parameters = {

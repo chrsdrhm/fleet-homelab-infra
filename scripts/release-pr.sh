@@ -31,21 +31,40 @@
 # Closing a pull request deletes its branch, unless someone other than a bot pushed to it:
 # then the branch is kept, so that work isn't lost.
 #
+# With RELEASE_KIND=aurora, open, close, show and declined do the same for the Aurora MySQL
+# version in fleet.tf (engine_version), on aurora-release-<version> branches. Each kind sees
+# only its own pull requests. earlier is Fleet's only: Aurora's have no review.
+#
 # open and close need GH_TOKEN from the release GitHub App (Contents and Pull requests
 # write): a pull request opened with the workflow's own token wouldn't start the plan and
 # lint checks. show and declined only read. Needs GITHUB_REPOSITORY. Only pull requests from this
-# repository's own fleet-release-* branches count: anyone can open one from a fork's branch
+# repository's own release branches count: anyone can open one from a fork's branch
 # of the same name, and this must never touch theirs.
 set -euo pipefail
 
 mode="${1:?mode}"
 repo="${GITHUB_REPOSITORY:?}"
 semver='^[0-9]+\.[0-9]+\.[0-9]+$'
+kind="${RELEASE_KIND:-fleet}"
+case "$kind" in
+  fleet)
+    name=Fleet file=fleet.Dockerfile
+    edit() { sed -E "s|^FROM fleetdm/fleet:v[0-9]+\.[0-9]+\.[0-9]+$|FROM fleetdm/fleet:v$1|"; }
+    ;;
+  aurora)
+    name="Aurora MySQL" file=fleet.tf
+    edit() { sed -E "s|^( *engine_version *= *\"8\.0\.mysql_aurora\.)[0-9]+\.[0-9]+\.[0-9]+\"|\1$1\"|"; }
+    ;;
+  *)
+    echo "RELEASE_KIND must be fleet or aurora (got '$kind')." >&2
+    exit 2
+    ;;
+esac
 
 # "<number> <branch>" for each open release pull request.
 open_prs() {
   gh pr list --repo "$repo" --state open --limit 100 --json number,headRefName,isCrossRepository \
-    | jq -r '.[] | select((.isCrossRepository | not) and (.headRefName | test("^fleet-release-[0-9]+\\.[0-9]+\\.[0-9]+$")))
+    | jq -r --arg kind "$kind" '.[] | select((.isCrossRepository | not) and (.headRefName | test("^" + $kind + "-release-[0-9]+\\.[0-9]+\\.[0-9]+$")))
       | "\(.number) \(.headRefName)"'
 }
 
@@ -70,7 +89,7 @@ case "$mode" in
       echo "The version must look like 4.93.2 (got '$version')." >&2
       exit 2
     fi
-    branch="fleet-release-$version"
+    branch="$kind-release-$version"
     number=$(open_prs | awk -v b="$branch" '$2 == b { print $1 }')
     if [ -n "$number" ]; then
       gh pr edit "$number" --repo "$repo" --title "$title" --body-file "$body" > /dev/null
@@ -84,16 +103,16 @@ case "$mode" in
         gh api "repos/$repo/git/refs" -f ref="refs/heads/$branch" -f sha="$main" > /dev/null
       fi
       # Committed through the API, so the commit is the app's and signed by GitHub.
-      file=$(gh api "repos/$repo/contents/fleet.Dockerfile?ref=$branch")
-      old=$(jq -r .content <<< "$file" | base64 -d)
-      new=$(sed -E "s|^FROM fleetdm/fleet:v[0-9]+\.[0-9]+\.[0-9]+$|FROM fleetdm/fleet:v$version|" <<< "$old")
+      current=$(gh api "repos/$repo/contents/$file?ref=$branch")
+      old=$(jq -r .content <<< "$current" | base64 -d)
+      new=$(edit "$version" <<< "$old")
       if [ "$new" = "$old" ]; then
-        echo "fleet.Dockerfile on main is already on $version." >&2
+        echo "$file on main is already on $version, or has no version to change." >&2
         exit 1
       fi
-      gh api -X PUT "repos/$repo/contents/fleet.Dockerfile" \
-        -f message="Upgrade Fleet to $version" -f branch="$branch" \
-        -f sha="$(jq -r .sha <<< "$file")" \
+      gh api -X PUT "repos/$repo/contents/$file" \
+        -f message="Upgrade $name to $version" -f branch="$branch" \
+        -f sha="$(jq -r .sha <<< "$current")" \
         -f content="$(printf '%s\n' "$new" | base64 -w0)" > /dev/null
       url=$(gh pr create --repo "$repo" --base main --head "$branch" --title "$title" --body-file "$body")
       echo "$url"
@@ -102,7 +121,7 @@ case "$mode" in
     # Any other release's pull request is superseded.
     open_prs | while read -r other other_branch; do
       if [ "$other" != "$number" ]; then
-        close_pr "$other" "$other_branch" "Superseded by #$number: Fleet $version is out."
+        close_pr "$other" "$other_branch" "Superseded by #$number: $name $version is out."
       fi
     done
     ;;
@@ -115,18 +134,22 @@ case "$mode" in
   show)
     version="${2:-}"
     open_prs | while read -r number branch; do
-      if [ -z "$version" ] || [ "$branch" = "fleet-release-$version" ]; then
+      if [ -z "$version" ] || [ "$branch" = "$kind-release-$version" ]; then
         gh pr view "$number" --repo "$repo" --json body --jq .body
       fi
     done
     ;;
   declined)
     version="${2:?version}"
-    gh pr list --repo "$repo" --state closed --head "fleet-release-$version" --limit 20 \
+    gh pr list --repo "$repo" --state closed --head "$kind-release-$version" --limit 20 \
       --json number,mergedAt,isCrossRepository \
       --jq '[.[] | select((.isCrossRepository | not) and .mergedAt == null)] | first | .number // empty'
     ;;
   earlier)
+    if [ "$kind" != fleet ]; then
+      echo "earlier is for Fleet releases only." >&2
+      exit 2
+    fi
     from="${2:?from version}" to="${3:?to version}" links="${4:-}"
     if [[ ! "$from" =~ $semver ]] || [[ ! "$to" =~ $semver ]]; then
       echo "Versions must look like 4.93.2 (got '$from' and '$to')." >&2

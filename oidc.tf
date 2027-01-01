@@ -377,10 +377,11 @@ resource "aws_iam_role_policy_attachment" "github_actions_plan" {
   policy_arn = aws_iam_policy.github_actions_plan.arn
 }
 
-# ---------- Scan role: read-only health scan after an up (Task 30 Step 4) ----------
+# ---------- Scan role: read-only health scan after an up (Task 30 Step 4), and the
+# daily check for a newer Aurora version ----------
 
 # The same trust as the apply role (runs on main), with only the reads
-# scripts/health-scan.sh makes. Its own role, so the job that sends the scan to Claude
+# scripts/health-scan.sh and scripts/aurora-target.sh make. Its own role, so the job that sends the scan to Claude
 # never holds the apply role's write access.
 resource "aws_iam_role" "github_actions_scan" {
   name = "fleet-homelab-github-actions-scan"
@@ -402,6 +403,15 @@ resource "aws_iam_role" "github_actions_scan" {
 }
 
 data "aws_iam_policy_document" "github_actions_scan" {
+  # The daily check for a newer Aurora version (scripts/aurora-target.sh). AWS's version
+  # lists, nothing about this account.
+  statement {
+    sid       = "ReadAuroraVersions"
+    effect    = "Allow"
+    actions   = ["rds:DescribeDBEngineVersions", "rds:DescribeOrderableDBInstanceOptions"]
+    resources = ["*"]
+  }
+
   # Exactly the calls the scan makes. Adding a check to the script that calls something
   # else reads "couldn't read" in CI until it's added here (locally).
   statement {

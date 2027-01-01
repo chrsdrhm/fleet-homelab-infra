@@ -3140,6 +3140,17 @@ Needs Task 20: a host is in an IdP ring only when Fleet knows its end user (the 
 
 ---
 
+### Task 45: Upgrade pull requests for Aurora
+
+Added 2026-12-31 at my request. Dependabot covers Terraform's modules and providers, not a setting like `engine_version`, so nothing watched the database's version. **Rule:** minor versions only; a major version (MySQL 8.4) waits until Fleet recommends it. Operating system patches have no version in the repo, so they stay with the health scan.
+
+- [x] **Step 1: The daily check:** `aurora-release` in `fleet-checks.yml` (`scripts/aurora-target.sh`, and `scripts/release-pr.sh` with `RELEASE_KIND=aurora`), with the scan role and the release GitHub App.
+- [x] **Step 2: A snapshot first:** the apply on merge snapshots Aurora before a plan that changes its engine version, as it does for Fleet.
+- [ ] **Step 3: The scan role's new permission,** applied locally before merging (CI can't change its own roles).
+- [ ] **Step 4: Test a restore into a newer version,** from a teardown snapshot, before merging the first upgrade: with the stack down, every `up` after it depends on that.
+
+---
+
 ## Spec coverage check
 
 - Identity/SSO (Okta + break-glass + JIT provisioning + group-based role mapping; replaced Entra on 2026-10-03): Task 3 Step 8 (break-glass created via `fleetctl setup`), Tasks 10, 11 (SSO/JIT/roles), Task 9 (break-glass MFA, after SSO is verified). ✓
@@ -3178,3 +3189,4 @@ Needs Task 20: a host is in an IdP ring only when Fleet knows its end user (the 
 - Starting the nightly check from an AWS timer, since GitHub's schedule starts hours late: Task 37.
 - A Claude review of each new Fleet release, on the Claude API credit: Task 38. The health scan also runs automatically after each `up`: Task 30 Step 4.
 - Rolling changes out to devices in deployment rings (Okta groups over SCIM, label targeting, promotion by pull request): Task 44.
+- Upgrade pull requests for the Aurora version, and a snapshot before one is applied: Task 45.

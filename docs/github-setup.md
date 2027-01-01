@@ -233,7 +233,7 @@ After a successful `up` (from CI or from your terminal, where `up.sh` starts it 
 3. **Test it** from the Actions tab: run the `Fleet checks` workflow on `main` with `action` set to `scan` while the stack is up. By hand, it scans the last day.
 
 **Security:**
-- **The scan role only reads.** It allows exactly the calls the scan makes, and Logs Insights queries only on Fleet's log group. It trusts only runs on `main`, like the apply role, and the job never gets the apply role.
+- **The scan role only reads.** It allows exactly the calls the scan makes, plus AWS's lists of Aurora versions for the daily check in step 11, and Logs Insights queries only on Fleet's log group. It trusts only runs on `main`, like the apply role, and the job never gets the apply role.
 - **The report is public,** in the run's summary, so the scan masks hostnames, the account ID, ARNs, email and IP addresses, UUIDs and token-shaped strings, cuts log message lines short, and otherwise prints only figures and counts.
 - **Claude gets no tools.** The report holds log messages, which anyone reaching Fleet can influence, so it's one request, and only Claude's text is posted, with `@mentions`, links, images, URLs and HTML broken. Only the first line counts as the verdict, so a verdict-shaped log line can't close the issue.
 - **Cost:** about 10,000 tokens a scan, a few cents, once per `up`.
@@ -308,6 +308,8 @@ The daily release check (`fleet-release` in `fleet-checks.yml`) compares `fleet.
 - **To skip a release,** close its pull request without merging: the check doesn't reopen it, and the next release gets a new one. Reopen it to take the release after all.
 - **To complete the upgrade, merge the pull request.** With the stack up, the apply on merge snapshots the database first (`fleet-homelab-pre-upgrade-*`), then applies; with it down, the next `up` upgrades. See [upgrading Fleet](upgrading-fleet.md).
 
+**Aurora too:** the `aurora-release` job does the same for the database. When AWS offers a newer minor version than `engine_version` in `fleet.tf`, for the same instance class, it opens "Upgrade Aurora MySQL to X.Y.Z" on the branch `aurora-release-X.Y.Z`, without a review by Claude. It never offers a major version (MySQL 8.4): plan that yourself, once Fleet recommends it. It needs the scan role from step 8 as well as the app below. If you created that role before this check existed, add its new permission locally, since CI can't change its own roles: `terraform apply -target=aws_iam_policy.github_actions_scan`.
+
 **Set it up:**
 1. **Create a GitHub App:** your profile → Settings → Developer settings → GitHub Apps → **New GitHub App**.
    - Any unique name, for example `fleet-homelab-release-<your-username>`, and the repo's URL as the homepage.
@@ -326,6 +328,6 @@ The daily release check (`fleet-release` in `fleet-checks.yml`) compares `fleet.
 GitHub turns off scheduled workflows in a public repo after 60 days without activity; it emails you first, and any push turns them back on. That affects only the daily release check: the nightly check is started from AWS.
 
 **Security:**
-- **The app can't change `main`.** It writes only to its own `fleet-release-*` branches; `main` takes changes only through a pull request with passing checks, and merging is yours.
+- **The app can't change `main`.** It writes only to its own `fleet-release-*` and `aurora-release-*` branches; `main` takes changes only through a pull request with passing checks, and merging is yours.
 - **Its token never meets the release notes:** it's made after Claude's review, and only the last step holds it. Claude's text goes only into the pull request's body, with `@mentions` broken.
 - **Claude's pull request review skips the app's pull requests** (it already carries the release review); comment `@claude` on it to have one.

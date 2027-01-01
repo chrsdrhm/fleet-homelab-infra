@@ -47,6 +47,17 @@ Then check:
 - Hosts are checking in, and Fleet's logs show no errors. `scripts/health-scan.sh 2` gathers the figures for the last two hours (ECS, the logs grouped by message, the load balancer, Aurora and the rest), and [`.claude/skills/health-scan/baseline.md`](../.claude/skills/health-scan/baseline.md) says what's normal; with Claude Code, `/health-scan` runs it and compares.
 - The GitOps repo's next run passes. It installs the `fleetctl` that matches the server automatically, so start one to be sure: `gh workflow run workflow.yml --repo <you>/fleet-homelab-gitops`.
 
+## Upgrading Aurora
+
+The database's version is `engine_version` in `fleet.tf`. With CI, the daily check opens "Upgrade Aurora MySQL to X.Y.Z" when AWS offers a newer minor version ([GitHub setup step 11](github-setup.md#11-optional-upgrade-pull-requests-for-new-fleet-releases)); by hand, change that line in a pull request. Read [AWS's release notes](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraMySQLReleaseNotes/AuroraMySQL.Updates.30Updates.html) first.
+
+- **Stack up:** the apply on merge snapshots the database, then upgrades it in place. Fleet loses its database for a few minutes. The plan should change the cluster and the instance, and replace nothing.
+- **Stack down:** the next `up` restores the teardown snapshot into the new version.
+
+An upgrade can't be undone in place. Going back works as below, with the Aurora pull request as the one to revert. A major version (MySQL 8.4) is a separate, planned change: wait until Fleet recommends it.
+
+Operating system patches have no version in this repo, so no pull request: AWS maintains those machines, and each `up` builds new ones.
+
 ## Rolling back
 
 Rolling back means restoring the pre-upgrade snapshot with the old version:
